@@ -12,8 +12,9 @@ RUN pnpm install --frozen-lockfile
 # Copy source
 COPY . .
 
-# Build the app
-RUN pnpm run build
+# SvelteKit analyzes server modules during the build. Give that build a local-only
+# placeholder URL; Render's real DATABASE_URL is supplied at runtime.
+RUN DATABASE_URL=postgresql://build:build@127.0.0.1:5432/build pnpm run build
 
 # ----------------------------------------------------------
 # Production stage
