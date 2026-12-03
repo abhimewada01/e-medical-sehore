@@ -14,7 +14,8 @@ COPY . .
 
 # SvelteKit analyzes server modules during the build. Give that build a local-only
 # placeholder URL; Render's real DATABASE_URL is supplied at runtime.
-RUN DATABASE_URL=postgresql://build:build@127.0.0.1:5432/build pnpm run build
+RUN DATABASE_URL=postgresql://build:build@127.0.0.1:5432/build \
+    JWT_SECRET=build-only-placeholder-secret-not-used-at-runtime-32chars pnpm run build
 
 # ----------------------------------------------------------
 # Production stage
