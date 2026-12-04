@@ -10,7 +10,7 @@
 	<title>Forgot Password - E-Medical Sehore</title>
 </svelte:head>
 
-<div class="min-h-screen bg-gradient-to-br from-purple-50 to-indigo-50 flex items-center justify-center p-4">
+<div class="min-h-screen bg-gradient-to-br from-teal-50 to-emerald-50 flex items-center justify-center p-4">
 	<div class="w-full max-w-md">
 		<div class="text-center mb-6">
 			<a href="/" class="inline-flex items-center gap-2 group">

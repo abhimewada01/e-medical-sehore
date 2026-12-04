@@ -5,11 +5,14 @@ import { and, eq, inArray, gte, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Actions, PageServerLoad } from './$types';
 import { randomBytes } from 'crypto';
+import { savePaymentProof } from '$lib/server/services/payment-proofs';
 
 const checkoutSchema = z.object({
 	addressId: z.string().optional().default(''),
+	deliveryLatitude: z.preprocess((v) => v === '' ? undefined : v, z.coerce.number().min(20).max(24.5).optional()),
+	deliveryLongitude: z.preprocess((v) => v === '' ? undefined : v, z.coerce.number().min(75).max(79.5).optional()),
 	fulfillmentType: z.enum(['DELIVERY', 'PICKUP']).default('DELIVERY'),
-	paymentMethod: z.enum(['RAZORPAY', 'COD']),
+	paymentMethod: z.enum(['UPI_QR', 'COD']),
 	cartJson: z.string().min(2),
 	prescriptionId: z.string().uuid().optional().or(z.literal('')),
 	redeemCoins: z.coerce.number().int().min(0).default(0),
@@ -24,6 +27,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 		db.select().from(loyaltyWallets).where(eq(loyaltyWallets.userId, locals.user.id)).then(r => r[0] ?? null),
 		db.select({
 			id: prescriptions.id,
+			slipNumber: prescriptions.slipNumber,
 			originalFilename: prescriptions.originalFilename,
 			status: prescriptions.status,
 			createdAt: prescriptions.createdAt,
@@ -32,8 +36,24 @@ export const load: PageServerLoad = async ({ locals }) => {
 	]);
 
 	const razorpayKeyId = process.env.RAZORPAY_KEY_ID ?? '';
+	const settings = await db.select({ key: adminSettings.key, value: adminSettings.value }).from(adminSettings);
+	const settingsMap: Record<string, string> = {};
+	settings.forEach((s) => { settingsMap[s.key] = s.value; });
+	const parsedCoinValue = Number(settingsMap['coin_value_rupees'] ?? '0.1');
+	const parsedCoinLimit = Number.parseInt(settingsMap['max_coins_redemption_per_order'] ?? settingsMap['max_coins_per_order'] ?? '50', 10);
 
-	return { addresses, wallet, prescriptions: customerPrescriptions, razorpayKeyId };
+	return {
+		addresses,
+		wallet,
+		prescriptions: customerPrescriptions,
+		razorpayKeyId,
+		upiVpa: settingsMap['upi_vpa'] || 'abhishekmewada32@naviaxis',
+		upiPayeeName: settingsMap['upi_payee_name'] || 'Abhishek Mewada',
+		coinSettings: {
+			value: Number.isFinite(parsedCoinValue) && parsedCoinValue > 0 ? parsedCoinValue : 0.1,
+			maxPerOrder: Number.isFinite(parsedCoinLimit) && parsedCoinLimit > 0 ? parsedCoinLimit : 50
+		}
+	};
 };
 
 export const actions: Actions = {
@@ -43,10 +63,28 @@ export const actions: Actions = {
 		const formData = Object.fromEntries(await request.formData());
 		const result = checkoutSchema.safeParse(formData);
 		if (!result.success) {
-			return fail(400, { error: result.error.flatten().fieldErrors });
+			const fieldErrors = result.error.flatten().fieldErrors as Record<string, string[] | undefined>;
+			const friendly: Record<string, string> = {
+				paymentMethod: 'Choose a payment method to continue.',
+				cartJson: 'Your cart could not be read. Please return to the cart and try again.',
+				prescriptionId: 'Choose a valid prescription slip.',
+				redeemCoins: 'Enter a valid number of reward coins.',
+				addressId: 'Choose a delivery address.',
+				fulfillmentType: 'Choose delivery or store pickup.'
+			};
+			const firstField = Object.keys(fieldErrors).find((key) => (fieldErrors[key]?.length ?? 0) > 0);
+			const message = firstField ? friendly[firstField] ?? fieldErrors[firstField]?.[0] : 'Please check your order details and try again.';
+			return fail(400, { error: message ?? 'Please check your order details and try again.' });
 		}
 
-		const { addressId, fulfillmentType, paymentMethod, cartJson, redeemCoins, discreetPackaging, prescriptionId } = result.data;
+		const { addressId, deliveryLatitude, deliveryLongitude, fulfillmentType, paymentMethod, cartJson, redeemCoins, discreetPackaging, prescriptionId } = result.data;
+		let paymentProofFile: File | null = null;
+		if (paymentMethod === 'UPI_QR') {
+			const upload = formData.paymentProof;
+			if (!(upload instanceof File) || upload.size === 0) return fail(400, { error: 'Attach your UPI payment screenshot before submitting the order.' });
+			paymentProofFile = upload;
+		}
+		if ((deliveryLatitude === undefined) !== (deliveryLongitude === undefined)) return fail(400, { error: 'Select a complete delivery location pin or clear both coordinates.' });
 
 		let rawCart: unknown;
 		try {
@@ -164,7 +202,9 @@ export const actions: Actions = {
 			landmark: address.landmark,
 			city: address.city,
 			state: address.state,
-			postalCode: address.postalCode
+			postalCode: address.postalCode,
+			latitude: typeof deliveryLatitude === 'number' ? deliveryLatitude : null,
+			longitude: typeof deliveryLongitude === 'number' ? deliveryLongitude : null
 		} : { fulfillmentType: 'PICKUP' };
 
 		const referralCode = cookies.get('referral_code');
@@ -172,7 +212,15 @@ export const actions: Actions = {
 			? await db.select({ id: doctors.id, referralCode: doctors.referralCode }).from(doctors)
 				.where(eq(doctors.referralCode, referralCode)).limit(1)
 			: [];
-		const pickupToken = fulfillmentType === 'PICKUP' ? randomBytes(4).toString('hex').toUpperCase() : null;
+	// This token belongs to every order (delivery, pickup, COD, or UPI). The
+	// unique database index prevents two customers from receiving the same token.
+	const pickupToken = randomBytes(6).toString('hex').toUpperCase();
+		let paymentProof: { key: string } | null = null;
+		if (paymentProofFile) {
+			const saved = await savePaymentProof(paymentProofFile);
+			if ('error' in saved) return fail(400, { error: saved.error });
+			paymentProof = { key: saved.key };
+		}
 
 		// Use DB transaction
 		let newOrder: typeof orders.$inferSelect;
@@ -245,7 +293,9 @@ export const actions: Actions = {
 				deliveryFee: String(deliveryFee.toFixed(2)),
 				grandTotal: String(grandTotal.toFixed(2)),
 				paymentMethod,
-				paymentStatus: paymentMethod === 'COD' ? 'PENDING' : 'PENDING',
+				paymentStatus: paymentMethod === 'UPI_QR' ? 'PAYMENT_REVIEW' : 'PENDING',
+				paymentProofKey: paymentProof?.key ?? null,
+				paymentProofSubmittedAt: paymentProof ? new Date() : null,
 				prescriptionId: prescriptionId || null,
 				discreetPackaging,
 				isAgeRestrictedOrder: hasAgeRestricted
@@ -271,7 +321,7 @@ export const actions: Actions = {
 			await tx.insert(notifications).values({
 				userId: locals.user!.id,
 				title: 'Order Placed!',
-				message: `Your order ${orderNumber} has been placed. ${hasRxItems ? 'Please wait for prescription verification.' : 'We\'ll confirm your order shortly.'}`,
+				message: `Your order ${orderNumber} is placed. Token: ${pickupToken}. ${hasRxItems ? 'Please wait for prescription verification.' : 'We\'ll confirm your order shortly.'} Hope your week starts with energy—follow the directions from your doctor or pharmacist.`,
 				type: 'ORDER_STATUS',
 				link: `/customer/orders/${order.id}`
 			});
@@ -282,8 +332,8 @@ export const actions: Actions = {
 			if (pharmacyTeam.length > 0) {
 				await tx.insert(notifications).values(pharmacyTeam.map((member) => ({
 					userId: member.id,
-					title: 'New order received',
-					message: `Order ${orderNumber} is ready for pharmacy review.`,
+					title: paymentProof ? 'Payment screenshot submitted' : 'New order received',
+					message: paymentProof ? `Review UPI payment for order ${orderNumber}.` : `Order ${orderNumber} is ready for pharmacy review.`,
 					type: 'ORDER_STATUS',
 					link: `/admin/orders/${order.id}`
 				})));

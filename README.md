@@ -49,11 +49,12 @@ pnpm run db:push
 pnpm dlx tsx src/lib/server/db/seed.ts
 ```
 
-For an existing production database, first apply the checked-in compatibility migration after confirming it is backed up:
+For an existing production database, first apply the checked-in compatibility migrations after confirming it is backed up:
 ```bash
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f drizzle/0001_security_and_auth.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f drizzle/0002_prescription_slip_numbers.sql
 ```
-The migration adds persistent login throttling and password reset storage, and the unique webhook event index. Keep the database URL private.
+These migrations add persistent login throttling and password reset storage, the unique webhook event index, and sequential prescription slip numbers. Keep the database URL private.
 
 ### 4. Run Development Server
 ```bash

@@ -17,8 +17,11 @@ function isMissingRateLimitTable(cause: unknown) {
 	return typeof cause === 'object' && cause !== null && 'code' in cause && cause.code === '42P01';
 }
 
-function loginLimitKey(ip: string) {
-	return createHmac('sha256', process.env.JWT_SECRET ?? 'local-rate-limit-key').update(ip).digest('hex');
+function loginLimitKey(ip: string, email: string) {
+	const normalizedEmail = email.trim().toLowerCase();
+	return createHmac('sha256', process.env.JWT_SECRET ?? 'local-rate-limit-key')
+		.update(`${ip}:${normalizedEmail}`)
+		.digest('hex');
 }
 
 function safeReturnPath(url: URL) {
@@ -55,7 +58,7 @@ export const actions: Actions = {
 		const { email, password } = result.data;
 		const ip = getClientAddress();
 		const now = new Date();
-		const key = loginLimitKey(ip);
+		const key = loginLimitKey(ip, email);
 		let rateLimitTableAvailable = true;
 		let currentAttempts: typeof loginRateLimits.$inferSelect | undefined;
 		try {
@@ -73,7 +76,8 @@ export const actions: Actions = {
 				: undefined;
 		}
 		if (currentAttempts && currentAttempts.windowEndsAt > now && currentAttempts.attempts >= MAX_LOGIN_ATTEMPTS) {
-			return fail(429, { error: 'Too many sign-in attempts. Please wait and try again.', email });
+			const waitMinutes = Math.max(1, Math.ceil((currentAttempts.windowEndsAt.getTime() - now.getTime()) / 60_000));
+			return fail(429, { error: `Too many sign-in attempts for this account. Please wait about ${waitMinutes} min and try again.`, email });
 		}
 		if (rateLimitTableAvailable && currentAttempts && currentAttempts.windowEndsAt <= now) {
 			await db.delete(loginRateLimits).where(eq(loginRateLimits.key, key));

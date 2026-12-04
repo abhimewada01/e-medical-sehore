@@ -82,7 +82,7 @@ export async function transitionAdminOrder(orderId: string, newStatus: string, a
 		}
 		if (!transitions[order.status]?.includes(newStatus)) throw new OrderWorkflowError(`Cannot move an order from ${order.status} to ${newStatus}`);
 		if (newStatus === 'CONFIRMED' || newStatus === 'PACKED' || newStatus === 'OUT_FOR_DELIVERY' || newStatus === 'DELIVERED' || newStatus === 'PICKED_UP') {
-			if (order.paymentMethod === 'RAZORPAY' && order.paymentStatus !== 'PAID') throw new OrderWorkflowError('Razorpay payment must be confirmed before fulfillment');
+			if (['RAZORPAY', 'UPI_QR'].includes(order.paymentMethod) && order.paymentStatus !== 'PAID') throw new OrderWorkflowError('Online payment must be verified before fulfillment');
 			const rxItems = await tx.select({ id: orderItems.id }).from(orderItems)
 				.where(and(eq(orderItems.orderId, order.id), eq(orderItems.requiresPrescription, true))).limit(1);
 			if (rxItems.length) {

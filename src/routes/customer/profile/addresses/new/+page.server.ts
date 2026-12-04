@@ -5,15 +5,20 @@ import { fail, redirect } from '@sveltejs/kit';
 import { z } from 'zod';
 import type { Actions, PageServerLoad } from './$types';
 
+// Delivery is currently limited to Sehore. Location fields are fixed by the
+// server so the form only asks customers for details they can actually change.
+const sehoreLocation = {
+	city: 'Sehore',
+	state: 'Madhya Pradesh',
+	postalCode: '466001'
+} as const;
+
 const addressSchema = z.object({
 	recipientName: z.string().min(2).max(100),
 	phone: z.string().min(10).max(15),
 	addressLine1: z.string().min(5),
 	addressLine2: z.string().optional().or(z.literal('')),
 	landmark: z.string().optional().or(z.literal('')),
-	city: z.string().min(2).default('Sehore'),
-	state: z.string().min(2).default('Madhya Pradesh'),
-	postalCode: z.string().min(6).max(6).default('466001'),
 	isDefault: z.coerce.boolean().default(false)
 });
 
@@ -42,9 +47,9 @@ export const actions: Actions = {
 				addressLine1: result.data.addressLine1,
 				addressLine2: result.data.addressLine2 || null,
 				landmark: result.data.landmark || null,
-				city: result.data.city,
-				state: result.data.state,
-				postalCode: result.data.postalCode,
+				city: sehoreLocation.city,
+				state: sehoreLocation.state,
+				postalCode: sehoreLocation.postalCode,
 				isDefault: result.data.isDefault
 			});
 		});

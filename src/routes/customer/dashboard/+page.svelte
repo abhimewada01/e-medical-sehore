@@ -49,7 +49,7 @@
 	<div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-8">
 		{#each [
 			{ href: '/shop', icon: ShoppingBag, label: 'Order Medicines', color: 'purple' },
-			{ href: '/prescriptions/upload', icon: FileText, label: 'Upload Rx', color: 'orange' },
+			{ href: '/customer/prescriptions', icon: FileText, label: 'My Slips', color: 'orange' },
 			{ href: '/customer/orders', icon: Package, label: 'Track Orders', color: 'blue' },
 			{ href: '/customer/wallet', icon: Wallet, label: 'My Wallet', color: 'purple' }
 		] as action}

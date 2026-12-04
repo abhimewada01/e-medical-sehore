@@ -40,9 +40,7 @@
 					<div class="flex items-center justify-between">
 						<div>
 							<div class="font-semibold text-gray-800">{order.orderNumber}</div>
-							{#if order.fulfillmentType === 'PICKUP'}
-								<div class="text-xs text-purple-700 mt-1">Pickup token: <strong>{order.pickupToken}</strong></div>
-							{/if}
+							<div class="text-xs text-purple-700 mt-1">Order token: <strong>{order.pickupToken}</strong></div>
 							<div class="text-sm text-gray-400 mt-0.5">
 								{new Date(order.createdAt).toLocaleDateString('en-IN', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' })}
 							</div>

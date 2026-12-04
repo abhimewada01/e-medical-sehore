@@ -9,6 +9,7 @@ import {
 	timestamp,
 	jsonb,
 	index,
+	serial,
 	uniqueIndex
 } from 'drizzle-orm/pg-core';
 import { relations } from 'drizzle-orm';
@@ -270,6 +271,7 @@ export const prescriptions = pgTable(
 	'prescriptions',
 	{
 		id: uuid('id').defaultRandom().primaryKey(),
+		slipNumber: serial('slip_number').notNull().unique(), // Customer-facing number, starts at 1
 		customerId: uuid('customer_id')
 			.references(() => users.id, { onDelete: 'cascade' })
 			.notNull(),
@@ -319,8 +321,11 @@ export const orders = pgTable(
 			.notNull(),
 		deliveryFee: numeric('delivery_fee', { precision: 10, scale: 2 }).default('0.00').notNull(),
 		grandTotal: numeric('grand_total', { precision: 10, scale: 2 }).notNull(),
-		paymentMethod: varchar('payment_method', { length: 32 }).notNull(), // RAZORPAY, COD
-		paymentStatus: varchar('payment_status', { length: 32 }).default('PENDING').notNull(), // PENDING, PAID, FAILED, REFUNDED
+		paymentMethod: varchar('payment_method', { length: 32 }).notNull(), // RAZORPAY, UPI_QR, COD
+		paymentStatus: varchar('payment_status', { length: 32 }).default('PENDING').notNull(), // PENDING, PAYMENT_REVIEW, PAID, FAILED, REFUNDED
+		paymentProofKey: text('payment_proof_key'),
+		paymentProofSubmittedAt: timestamp('payment_proof_submitted_at', { withTimezone: true }),
+		paymentReviewNote: text('payment_review_note'),
 		isAgeRestrictedOrder: boolean('is_age_restricted_order').default(false).notNull(),
 		discreetPackaging: boolean('discreet_packaging').default(false).notNull(),
 		assignedDeliveryPersonnelId: uuid('assigned_delivery_personnel_id').references(() => users.id, {
@@ -479,6 +484,23 @@ export const notifications = pgTable(
 		index('idx_notifications_user').on(t.userId),
 		index('idx_notifications_read').on(t.isRead)
 	]
+);
+
+// Requests from students / libraries that need an institution account.
+// These are stored for pharmacy review instead of creating a login straight away.
+export const registrationRequests = pgTable(
+	'registration_requests',
+	{
+		id: uuid('id').defaultRandom().primaryKey(),
+		requestType: varchar('request_type', { length: 16 }).notNull(), // STUDENT, LIBRARY
+		fullName: varchar('full_name', { length: 255 }).notNull(),
+		email: varchar('email', { length: 255 }).notNull(),
+		phone: varchar('phone', { length: 20 }),
+		institutionName: varchar('institution_name', { length: 255 }).notNull(),
+		status: varchar('status', { length: 20 }).default('PENDING').notNull(),
+		createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull()
+	},
+	(t) => [index('idx_registration_requests_status').on(t.status), index('idx_registration_requests_email').on(t.email)]
 );
 
 export const adminSettings = pgTable('admin_settings', {

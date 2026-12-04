@@ -1,0 +1,17 @@
+{
+  "name": "E-Medical Sehore",
+  "short_name": "E-Medical",
+  "description": "Your trusted digital pharmacy in Sehore, MP. Genuine medicines, fast delivery, expert pharmacists.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f5f9f8",
+  "theme_color": "#115e59",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

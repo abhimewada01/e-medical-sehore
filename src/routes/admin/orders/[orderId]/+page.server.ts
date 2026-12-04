@@ -1,5 +1,5 @@
 import { db } from '$lib/server/db';
-import { orders, orderItems, prescriptions, users, deliveries, inventoryTransactions } from '$lib/server/db/schema';
+import { orders, orderItems, prescriptions, users, deliveries, inventoryTransactions, auditLogs, notifications } from '$lib/server/db/schema';
 import { and, eq } from 'drizzle-orm';
 import { randomBytes } from 'crypto';
 import { error, fail } from '@sveltejs/kit';
@@ -85,5 +85,34 @@ export const actions: Actions = {
 		await db.update(orders).set({ assignedDeliveryPersonnelId: agentId, updatedAt: new Date() }).where(eq(orders.id, params.orderId));
 
 		return { success: true };
+	},
+	reviewPayment: async ({ request, params, locals }) => {
+		const data = Object.fromEntries(await request.formData());
+		const decision = data.decision;
+		if (decision !== 'approve' && decision !== 'reject') return fail(400, { error: 'Choose approve or reject.' });
+		const note = String(data.note ?? '').trim().slice(0, 500);
+		const result = await db.transaction(async (tx) => {
+			const [order] = await tx.select().from(orders).where(eq(orders.id, params.orderId)).limit(1).for('update');
+			if (!order || order.paymentMethod !== 'UPI_QR' || order.paymentStatus !== 'PAYMENT_REVIEW' || !order.paymentProofKey) return { error: 'No submitted UPI proof is awaiting review.' };
+			const paymentStatus = decision === 'approve' ? 'PAID' : 'FAILED';
+			await tx.update(orders).set({ paymentStatus, paymentReviewNote: note || (decision === 'approve' ? 'Payment verified by pharmacy.' : 'Payment proof rejected. Please contact the pharmacy.'), updatedAt: new Date() }).where(eq(orders.id, order.id));
+			await tx.insert(auditLogs).values({ actorId: locals.user!.id, actorRole: locals.user!.role, action: decision === 'approve' ? 'PAYMENT_PROOF_APPROVED' : 'PAYMENT_PROOF_REJECTED', entityType: 'ORDER', entityId: order.id, details: { orderNumber: order.orderNumber, note } });
+			await tx.insert(notifications).values({ userId: order.customerId, title: decision === 'approve' ? 'Payment verified' : 'Payment needs attention', message: decision === 'approve' ? `Payment for order ${order.orderNumber} has been verified.` : `Payment proof for order ${order.orderNumber} was not accepted. ${note}`, type: 'ORDER_STATUS', link: `/customer/orders/${order.id}` });
+			return { success: true };
+		});
+		if ('error' in result) return fail(400, { error: result.error });
+		return { success: true };
+	},
+	sendReminder: async ({ request, params, locals }) => {
+		const formData = await request.formData();
+		const message = String(formData.get('message') ?? '').trim();
+		if (message.length < 5 || message.length > 500) return fail(400, { error: 'Reminder must be between 5 and 500 characters.' });
+		const [order] = await db.select({ id: orders.id, customerId: orders.customerId, orderNumber: orders.orderNumber }).from(orders).where(eq(orders.id, params.orderId)).limit(1);
+		if (!order) return fail(404, { error: 'Order not found.' });
+		await db.transaction(async (tx) => {
+			await tx.insert(notifications).values({ userId: order.customerId, title: 'A note from E-Medical Sehore', message, type: 'SYSTEM', link: `/customer/orders/${order.id}` });
+			await tx.insert(auditLogs).values({ actorId: locals.user!.id, actorRole: locals.user!.role, action: 'CUSTOMER_REMINDER_SENT', entityType: 'ORDER', entityId: order.id, details: { orderNumber: order.orderNumber, channel: 'IN_APP' } });
+		});
+		return { success: true, reminderSent: true };
 	}
 };

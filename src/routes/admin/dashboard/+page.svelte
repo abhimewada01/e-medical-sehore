@@ -76,14 +76,14 @@
 	{#if stats.lowStockMedicines > 0}
 		<div class="flex items-center gap-3 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 mb-6 text-amber-700 text-sm">
 			<AlertTriangle size={18} />
-			<span>{stats.lowStockMedicines} medicines are running low on stock. <a href="/admin/medicines?filter=low_stock" class="underline font-medium">View →</a></span>
+			<span>{stats.lowStockMedicines} medicines are running low on stock. <a href="/admin/medicines?filter=low_stock" class="inline-flex items-center min-h-11 px-1 underline font-medium">View →</a></span>
 		</div>
 	{/if}
 
 	{#if stats.pendingPrescriptions > 0}
 		<div class="flex items-center gap-3 bg-orange-50 border border-orange-200 rounded-xl px-4 py-3 mb-6 text-orange-700 text-sm">
 			<FileText size={18} />
-			<span>{stats.pendingPrescriptions} prescription(s) waiting for verification. <a href="/admin/prescriptions" class="underline font-medium">Review now →</a></span>
+			<span>{stats.pendingPrescriptions} prescription(s) waiting for verification. <a href="/admin/prescriptions" class="inline-flex items-center min-h-11 px-1 underline font-medium">Review now →</a></span>
 		</div>
 	{/if}
 
@@ -91,7 +91,7 @@
 	<div class="bg-white rounded-2xl border border-gray-100 overflow-hidden">
 		<div class="flex items-center justify-between p-5 border-b border-gray-100">
 			<h2 class="font-bold text-gray-800">Recent Orders</h2>
-			<a href="/admin/orders" class="text-sm text-purple-600 hover:text-purple-700 font-medium">View All →</a>
+			<a href="/admin/orders" class="inline-flex items-center min-h-11 text-sm text-purple-600 hover:text-purple-700 font-medium">View All →</a>
 		</div>
 		{#if recentOrders.length === 0}
 			<div class="p-8 text-center text-gray-400">No orders yet.</div>

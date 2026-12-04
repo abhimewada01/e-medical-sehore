@@ -1,11 +1,27 @@
 <script lang="ts">
 	import type { PageData, ActionData } from './$types';
 	import { enhance } from '$app/forms';
-	import { ArrowLeft, Package, User, MapPin, CreditCard, Truck, FileText, CheckCircle } from 'lucide-svelte';
+	import { ArrowLeft, Package, User, MapPin, CreditCard, Truck, FileText, CheckCircle, Copy, MessageCircle, Bell } from 'lucide-svelte';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 	let { order, items, customer, prescription, delivery, deliveryAgents } = $derived(data);
 	let addr = $derived(order.addressSnapshot as any);
+	let tokenCopied = $state(false);
+	let phoneCopied = $state(false);
+	const whatsappLink = $derived.by(() => {
+		if (!customer?.phone) return '';
+		const digits = customer.phone.replace(/\D/g, '');
+		const whatsappNumber = digits.length === 10 ? `91${digits}` : digits;
+		const message = `Hello ${customer.fullName}, your E-Medical order ${order.orderNumber} is ${order.status.replace(/_/g, ' ').toLowerCase()}. Your order token is ${order.pickupToken}.`;
+		return `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`;
+	});
+	async function copyValue(value: string, type: 'token' | 'phone') {
+		try {
+			await navigator.clipboard.writeText(value);
+			if (type === 'token') { tokenCopied = true; setTimeout(() => tokenCopied = false, 1600); }
+			else { phoneCopied = true; setTimeout(() => phoneCopied = false, 1600); }
+		} catch { /* Clipboard can be unavailable in restricted browser contexts. */ }
+	}
 
 	const ORDER_STATUSES = [
 		'PENDING', 'PRESCRIPTION_REQUIRED', 'UNDER_VERIFICATION', 'APPROVED',
@@ -28,9 +44,14 @@
 		</div>
 	</div>
 
+	<div class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-purple-200 bg-purple-50 p-4">
+		<div><div class="text-xs font-semibold uppercase tracking-wide text-purple-700">Unique order token</div><div class="mt-1 text-2xl font-extrabold tracking-[0.18em] text-purple-900">{order.pickupToken ?? 'Not assigned'}</div></div>
+		{#if order.pickupToken}<button type="button" onclick={() => copyValue(order.pickupToken!, 'token')} class="inline-flex items-center gap-2 rounded-xl border border-purple-200 bg-white px-3 py-2 text-sm font-semibold text-purple-700"><Copy size={15} /> {tokenCopied ? 'Copied' : 'Copy token'}</button>{/if}
+	</div>
+
 	{#if form?.success}
 		<div class="mb-4 p-3 bg-green-50 border border-green-200 text-green-700 rounded-xl text-sm">
-			Updated successfully!
+			{form.reminderSent ? 'In-app reminder sent to the customer.' : 'Updated successfully!'}
 		</div>
 	{/if}
 
@@ -96,6 +117,12 @@
 						<div class="font-semibold text-gray-800">{customer?.fullName}</div>
 						<div>{customer?.email}</div>
 						<div>{customer?.phone ?? 'No phone provided'}</div>
+						{#if customer?.phone}
+							<div class="mt-3 flex flex-wrap gap-2">
+								<button type="button" onclick={() => copyValue(customer!.phone!, 'phone')} class="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 px-3 py-2 text-xs font-semibold text-gray-700"><Copy size={14} /> {phoneCopied ? 'Copied' : 'Copy phone'}</button>
+								<a href={whatsappLink} target="_blank" rel="noreferrer" class="inline-flex items-center gap-1.5 rounded-lg bg-green-600 px-3 py-2 text-xs font-semibold text-white"><MessageCircle size={14} /> WhatsApp order update</a>
+							</div>
+						{/if}
 					</div>
 				</div>
 				<div class="bg-white rounded-2xl border border-gray-100 p-5">
@@ -103,7 +130,7 @@
 						<MapPin size={18} class="text-purple-600" /> {order.fulfillmentType === 'PICKUP' ? 'Store pickup' : 'Delivery Address'}
 					</h2>
 					{#if order.fulfillmentType === 'PICKUP'}
-						<div class="text-sm text-gray-600">Pickup token: <strong class="text-purple-700">{order.pickupToken}</strong></div>
+						<div class="text-sm text-gray-600">Order token: <strong class="text-purple-700">{order.pickupToken}</strong></div>
 					{:else}
 					<div class="text-sm space-y-0.5 text-gray-600">
 						<div class="font-semibold text-gray-800">{addr?.recipientName}</div>
@@ -111,6 +138,7 @@
 						{#if addr?.landmark}<div>Landmark: {addr.landmark}</div>{/if}
 						<div>{addr?.city}, {addr?.state} - {addr?.postalCode}</div>
 						<div>Phone: {addr?.phone}</div>
+						{#if addr?.latitude && addr?.longitude}<a class="inline-flex mt-2 text-purple-700 font-semibold" href={`https://www.openstreetmap.org/?mlat=${addr.latitude}&mlon=${addr.longitude}#map=17/${addr.latitude}/${addr.longitude}`} target="_blank" rel="noreferrer">Open delivery pin on map ↗</a>{/if}
 					</div>
 					{/if}
 				</div>
@@ -171,7 +199,27 @@
 					<div class="flex justify-between"><span>Method:</span><span class="font-semibold text-gray-800">{order.paymentMethod}</span></div>
 					<div class="flex justify-between"><span>Payment Status:</span><span class="font-semibold {order.paymentStatus === 'PAID' ? 'text-green-600' : 'text-amber-600'}">{order.paymentStatus}</span></div>
 					<div class="flex justify-between"><span>Discreet Packaging:</span><span>{order.discreetPackaging ? 'Yes' : 'No'}</span></div>
+					{#if order.paymentProofKey}
+						<div class="pt-3"><div class="font-semibold text-gray-800">Customer payment screenshot</div><a href={`/api/orders/${order.id}/payment-proof`} target="_blank" rel="noreferrer"><img src={`/api/orders/${order.id}/payment-proof`} alt="Customer payment proof" class="mt-2 max-h-64 w-full rounded-xl border border-gray-200 object-contain" /></a>{#if order.paymentProofSubmittedAt}<div class="mt-1 text-xs">Submitted {new Date(order.paymentProofSubmittedAt).toLocaleString('en-IN')}</div>{/if}{#if order.paymentReviewNote}<p class="mt-1 text-xs text-gray-500">{order.paymentReviewNote}</p>{/if}</div>
+					{/if}
+					{#if order.paymentMethod === 'UPI_QR' && order.paymentProofKey && order.paymentStatus === 'PAYMENT_REVIEW'}
+						<form method="post" action="?/reviewPayment" use:enhance class="mt-4 grid gap-2">
+							<label class="text-xs font-medium text-gray-600">Review note <textarea name="note" rows="2" maxlength="500" placeholder="Optional note for customer" class="mt-1 w-full rounded-lg border border-gray-200 p-2"></textarea></label>
+							<button name="decision" value="approve" type="submit" class="w-full rounded-xl bg-green-600 px-3 py-2 text-sm font-semibold text-white">Verify payment</button>
+							<button name="decision" value="reject" type="submit" class="w-full rounded-xl border border-red-200 px-3 py-2 text-sm font-semibold text-red-700">Reject screenshot</button>
+						</form>
+					{/if}
 				</div>
+			</div>
+
+			<div class="bg-white rounded-2xl border border-gray-100 p-5">
+				<h2 class="font-bold text-gray-800 mb-2 flex items-center gap-2"><Bell size={17} class="text-purple-600" /> Send a medicine reminder</h2>
+				<p class="mb-3 text-xs text-gray-500">This delivers an in-app notification. The WhatsApp button above opens a draft; you must review and send it yourself.</p>
+				<form method="post" action="?/sendReminder" use:enhance class="space-y-3">
+					<label class="block text-xs font-semibold text-gray-600" for="customerReminder">Message to customer</label>
+					<textarea id="customerReminder" name="message" rows="4" maxlength="500" required class="w-full rounded-xl border border-gray-200 p-3 text-sm">Hope your week starts with energy! Please check your medicine supply and follow the directions from your doctor or pharmacist. Contact E-Medical Sehore if you need help.</textarea>
+					<button type="submit" class="w-full rounded-xl bg-purple-600 py-2.5 text-sm font-semibold text-white hover:bg-purple-700">Send in-app reminder</button>
+				</form>
 			</div>
 		</div>
 	</div>

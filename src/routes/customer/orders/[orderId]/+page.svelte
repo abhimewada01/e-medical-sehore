@@ -1,10 +1,11 @@
 <script lang="ts">
-	import type { PageData } from './$types';
-	import { ArrowLeft, Package, FileText, MapPin, CreditCard } from 'lucide-svelte';
+	import type { PageData, ActionData } from './$types';
+	import { enhance } from '$app/forms';
+	import { ArrowLeft, Package, FileText, MapPin, CreditCard, Download } from 'lucide-svelte';
 	import { page } from '$app/stores';
 
-	let { data }: {  data: PageData  } = $props();
-	let { order, items, prescription } = $derived(data);
+	let { data, form }: { data: PageData; form: ActionData } = $props();
+	let { order, items, prescription, upiVpa, upiPayeeName, upiQrDataUrl, upiPaymentUri } = $derived(data);
 
 	const justPlaced = $derived($page.url.searchParams.get('placed') === '1');
 
@@ -42,15 +43,17 @@
 			<h1 class="text-xl font-bold text-gray-800">Order {order.orderNumber}</h1>
 			<p class="text-sm text-gray-400">{new Date(order.createdAt).toLocaleString('en-IN')}</p>
 		</div>
+		<a href={`/api/orders/${order.id}/pdf`} download
+			class="ml-auto inline-flex items-center gap-2 rounded-xl border border-purple-200 bg-purple-50 px-3 py-2 text-xs font-semibold text-purple-700 transition hover:bg-purple-100">
+			<Download size={15} /> Download PDF
+		</a>
 	</div>
 
-	{#if order.fulfillmentType === 'PICKUP'}
-		<div class="bg-purple-50 border border-purple-200 rounded-2xl p-5 mb-4">
-			<div class="text-sm font-semibold text-purple-900">Medical store pickup</div>
-			<div class="text-sm text-purple-800 mt-1">Show this token at the counter after the pharmacy marks your order ready.</div>
-			<div class="mt-3 text-3xl tracking-[0.2em] font-bold text-purple-700">{order.pickupToken}</div>
-		</div>
-	{/if}
+	<div class="bg-purple-50 border border-purple-200 rounded-2xl p-5 mb-4">
+		<div class="text-sm font-semibold text-purple-900">Your order token</div>
+		<div class="text-sm text-purple-800 mt-1">{order.fulfillmentType === 'PICKUP' ? 'Show this token at the medical store counter.' : 'Keep this token handy when asking the pharmacy about your delivery.'}</div>
+		<div class="mt-3 text-3xl tracking-[0.2em] font-bold text-purple-700">{order.pickupToken}</div>
+	</div>
 
 	{#if justPlaced}
 		<div class="bg-green-50 border border-green-200 rounded-xl px-4 py-3 mb-5 text-green-700 text-sm flex items-center gap-2">
@@ -59,7 +62,7 @@
 	{/if}
 	{#if prescription && order.status === 'UNDER_VERIFICATION'}
 		<div class="bg-blue-50 border border-blue-200 rounded-xl px-4 py-3 mb-5 text-blue-800 text-sm">
-			<strong>Your prescription and order were sent to the pharmacy.</strong>
+			<strong>Your slip and order were sent to the pharmacy.</strong>
 			<p class="mt-1">A pharmacist will review the slip before the medicines are prepared. You can follow the review status below.</p>
 		</div>
 	{/if}
@@ -134,8 +137,11 @@
 				<div class="font-semibold">{addr.recipientName}</div>
 				<div>{addr.addressLine1}{addr.addressLine2 ? ', ' + addr.addressLine2 : ''}</div>
 				{#if addr.landmark}<div>{addr.landmark}</div>{/if}
-				<div>{addr.city}, {addr.state} - {addr.postalCode}</div>
+				<div>{addr.city}</div>
 				<div class="text-gray-500">{addr.phone}</div>
+				{#if addr.latitude && addr.longitude}
+					<a class="mt-2 inline-flex text-purple-700 font-semibold" href={`https://www.openstreetmap.org/?mlat=${addr.latitude}&mlon=${addr.longitude}#map=17/${addr.latitude}/${addr.longitude}`} target="_blank" rel="noreferrer">Open delivery pin on map ↗</a>
+				{/if}
 			</div>
 			{/if}
 		</div>
@@ -146,7 +152,7 @@
 			<div class="space-y-2 text-sm">
 				<div class="flex justify-between">
 					<span class="text-gray-500">Method</span>
-					<span class="font-medium">{order.paymentMethod === 'COD' ? 'Cash on Delivery' : 'Online (Razorpay)'}</span>
+					<span class="font-medium">{order.paymentMethod === 'COD' ? 'Cash on Delivery' : order.paymentMethod === 'UPI_QR' ? 'UPI QR payment' : 'Online (Razorpay)'}</span>
 				</div>
 				<div class="flex justify-between">
 					<span class="text-gray-500">Status</span>
@@ -156,10 +162,38 @@
 		</div>
 	</div>
 
+	{#if order.paymentMethod === 'UPI_QR' && order.paymentStatus !== 'PAID'}
+		<div class="bg-white rounded-2xl border border-purple-100 p-5 mb-4">
+			<h2 class="font-bold text-gray-800 mb-2">Pay by UPI and upload receipt</h2>
+			{#if form?.proofSuccess}
+				<div class="mb-3 rounded-xl bg-green-50 border border-green-200 px-3 py-2 text-sm text-green-800">Screenshot submitted. Pharmacy will verify your payment before preparing the order.</div>
+			{/if}
+			{#if form?.proofError}<div class="mb-3 rounded-xl bg-red-50 border border-red-200 px-3 py-2 text-sm text-red-700">{form.proofError}</div>{/if}
+			{#if upiQrDataUrl}
+				<div class="flex flex-col sm:flex-row items-start gap-4">
+					<img src={upiQrDataUrl} alt="UPI payment QR code" width="200" height="200" class="rounded-xl border border-gray-200" />
+					<div class="text-sm text-gray-600 space-y-1"><p>Scan with any UPI app and pay <strong class="text-gray-900">₹{Number(order.grandTotal).toFixed(2)}</strong>.</p><p>Payee: <strong>{upiPayeeName}</strong></p><p>UPI ID: <strong>{upiVpa}</strong></p><a href={upiPaymentUri} class="inline-flex mt-2 rounded-lg bg-green-600 px-3 py-2 font-semibold text-white">Open UPI app</a><p class="text-xs text-amber-700">Order stays pending until pharmacy staff verifies the payment screenshot.</p></div>
+				</div>
+			{:else}
+				<p class="text-sm text-amber-700">UPI QR is not configured yet. Pharmacy admin must add the UPI ID under Admin → Settings.</p>
+			{/if}
+			{#if order.paymentProofKey}
+				<div class="mt-4 rounded-xl bg-amber-50 border border-amber-100 p-3 text-sm text-amber-800">Payment proof submitted · {order.paymentStatus === 'PAYMENT_REVIEW' ? 'Waiting for pharmacy review' : order.paymentStatus === 'FAILED' ? 'Not accepted; upload a corrected screenshot' : order.paymentStatus}{#if order.paymentReviewNote}<p class="mt-1">{order.paymentReviewNote}</p>{/if}</div>
+				<img src={`/api/orders/${order.id}/payment-proof`} alt="Uploaded payment screenshot" class="mt-3 max-h-80 rounded-xl border border-gray-200" />
+			{/if}
+			{#if upiVpa && order.paymentStatus !== 'PAYMENT_REVIEW'}
+				<form method="post" action="?/uploadPaymentProof" enctype="multipart/form-data" use:enhance class="mt-4 grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
+					<label class="grid gap-1 text-xs font-semibold text-gray-600">Payment screenshot (JPG, PNG or WebP, up to 5 MB)<input type="file" name="paymentProof" accept="image/jpeg,image/png,image/webp" required class="block w-full rounded-lg border border-gray-200 p-2 text-xs" /></label>
+					<button type="submit" class="rounded-xl bg-purple-600 px-4 py-3 text-sm font-semibold text-white hover:bg-purple-700">Submit payment proof</button>
+				</form>
+			{/if}
+		</div>
+	{/if}
+
 	<!-- Prescription -->
 	{#if prescription}
 		<div class="bg-white rounded-2xl border border-gray-100 p-5">
-			<h2 class="font-bold text-gray-800 mb-3 flex items-center gap-2"><FileText size={18} class="text-orange-500" /> Prescription</h2>
+			<h2 class="font-bold text-gray-800 mb-3 flex items-center gap-2"><FileText size={18} class="text-orange-500" /> Uploaded slip</h2>
 			<div class="flex items-center justify-between">
 				<div>
 					<div class="text-sm text-gray-700">{prescription.originalFilename}</div>

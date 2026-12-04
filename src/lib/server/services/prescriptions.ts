@@ -65,5 +65,5 @@ export async function savePrescriptionFile(file: File, customerId: string) {
 		status: 'PENDING_VERIFICATION'
 	}).returning();
 
-	return { prescriptionId: rx.id };
+	return { prescriptionId: rx.id, slipNumber: rx.slipNumber };
 }

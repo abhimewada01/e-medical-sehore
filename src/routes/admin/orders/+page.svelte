@@ -3,7 +3,7 @@
 	import { enhance } from '$app/forms';
 	import { goto, invalidateAll } from '$app/navigation';
 	import { onMount } from 'svelte';
-	import { RefreshCw } from 'lucide-svelte';
+	import { RefreshCw, Search } from 'lucide-svelte';
 
 	let { data }: {  data: PageData  } = $props();
 	let refreshing = $state(false);
@@ -45,12 +45,14 @@
 	function filterByStatus(status: string) {
 		const params = new URLSearchParams();
 		if (status) params.set('status', status);
+		if (data.searchQuery) params.set('q', data.searchQuery);
 		goto(`/admin/orders?${params}`);
 	}
 
 	function goToPage(pageNumber: number) {
 		const params = new URLSearchParams();
 		if (data.selectedStatus) params.set('status', data.selectedStatus);
+		if (data.searchQuery) params.set('q', data.searchQuery);
 		params.set('page', String(pageNumber));
 		goto(`/admin/orders?${params}`);
 	}
@@ -70,6 +72,12 @@
 		</div>
 	</div>
 	{#if refreshFailed}<p role="status" class="-mt-3 mb-4 text-xs text-red-600">Could not refresh orders. Check your connection and try again.</p>{/if}
+	<form method="get" action="/admin/orders" class="mb-4 flex gap-2">
+		{#if data.selectedStatus}<input type="hidden" name="status" value={data.selectedStatus} />{/if}
+		<label class="sr-only" for="order-search">Search orders by token or phone</label>
+		<input id="order-search" name="q" type="search" maxlength="80" value={data.searchQuery} placeholder="Search order, customer, phone or token" class="min-h-11 min-w-0 flex-1 rounded-xl border border-gray-200 bg-white px-4 text-sm focus:border-purple-500 focus:outline-none focus:ring-2 focus:ring-purple-100" />
+		<button type="submit" class="inline-flex min-h-11 items-center gap-2 rounded-xl bg-purple-600 px-4 text-sm font-semibold text-white hover:bg-purple-700"><Search size={16} /> Search</button>
+	</form>
 
 	<!-- Status filter tabs -->
 	<div class="mb-5 md:hidden">
@@ -98,7 +106,9 @@
 						<div class="min-w-0">
 							<div class="font-semibold text-purple-700 truncate">{order.orderNumber}</div>
 							<div class="text-sm text-gray-700 mt-1 truncate">{order.customerName}</div>
-							<div class="text-xs text-gray-400 mt-1">{new Date(order.createdAt).toLocaleString('en-IN')} · {order.fulfillmentType === 'PICKUP' ? `Pickup · ${order.pickupToken}` : 'Delivery'}</div>
+							{#if order.customerPhone}<div class="text-xs text-gray-500 mt-1">Phone: {order.customerPhone}</div>{/if}
+							<div class="text-xs text-gray-500 mt-1">Order token: <strong class="text-purple-700">{order.pickupToken ?? 'Not assigned'}</strong></div>
+							<div class="text-xs text-gray-400 mt-1">{new Date(order.createdAt).toLocaleString('en-IN')} · {order.fulfillmentType === 'PICKUP' ? 'Store pickup' : 'Delivery'}</div>
 						</div>
 						<div class="text-right shrink-0">
 							<div class="font-bold text-gray-800">₹{Number(order.grandTotal).toLocaleString('en-IN')}</div>
@@ -111,7 +121,7 @@
 					</div>
 				</a>
 			{/each}
-			{#if data.orders.length === 0}<div class="px-5 py-10 text-center"><div class="font-medium text-gray-700">{data.selectedStatus ? 'No orders match this status.' : 'No orders have been placed yet.'}</div><p class="mt-1 text-xs text-gray-400">New orders appear here after checkout. Last checked {lastRefreshed.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}.</p></div>{/if}
+					{#if data.orders.length === 0}<div class="px-5 py-10 text-center"><div class="font-medium text-gray-700">{data.searchQuery ? 'No orders match your search.' : data.selectedStatus ? 'No orders match this status.' : 'No orders have been placed yet.'}</div><p class="mt-1 text-xs text-gray-400">New orders appear here after checkout. Last checked {lastRefreshed.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}.</p></div>{/if}
 		</div>
 		<div class="hidden md:block overflow-x-auto">
 			<table class="w-full text-sm">
@@ -132,9 +142,10 @@
 							<td class="px-5 py-3">
 								<a href="/admin/orders/{order.id}" class="text-purple-600 hover:text-purple-700 font-medium">{order.orderNumber}</a>
 								{#if order.prescriptionId}<div class="text-xs text-orange-500">Rx attached</div>{/if}
-								<div class="text-xs text-gray-400">{order.fulfillmentType === 'PICKUP' ? `Pickup · ${order.pickupToken}` : 'Home delivery'}</div>
+								<div class="text-xs text-gray-500">Token: <strong class="text-purple-700">{order.pickupToken ?? 'Not assigned'}</strong></div>
+								<div class="text-xs text-gray-400">{order.fulfillmentType === 'PICKUP' ? 'Store pickup' : 'Home delivery'}</div>
 							</td>
-							<td class="px-5 py-3 text-gray-700">{order.customerName}</td>
+							<td class="px-5 py-3 text-gray-700">{order.customerName}{#if order.customerPhone}<div class="text-xs text-gray-500 mt-1">{order.customerPhone}</div>{/if}</td>
 							<td class="px-5 py-3">
 								<span class="inline-block text-xs font-medium px-2.5 py-0.5 rounded-full {statusColors[order.status] ?? 'bg-gray-100 text-gray-600'}">
 									{order.status.replace(/_/g, ' ')}

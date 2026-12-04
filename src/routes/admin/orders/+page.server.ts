@@ -1,6 +1,6 @@
 import { db } from '$lib/server/db';
 import { orders, users } from '$lib/server/db/schema';
-import { eq, desc, count } from 'drizzle-orm';
+import { eq, desc, count, and, ilike, or } from 'drizzle-orm';
 import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { ORDER_STATUSES, isOrderStatus } from '$lib/server/orders';
@@ -9,11 +9,21 @@ import { OrderWorkflowError, transitionAdminOrder } from '$lib/server/services/o
 export const load: PageServerLoad = async ({ url }) => {
 	const requestedStatus = url.searchParams.get('status') ?? '';
 	const status = ORDER_STATUSES.includes(requestedStatus as (typeof ORDER_STATUSES)[number]) ? requestedStatus : '';
+	const searchQuery = (url.searchParams.get('q') ?? '').trim().slice(0, 80);
 	const requestedPage = Number(url.searchParams.get('page') ?? '1');
 	const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
 	const limit = 25;
 
-	const conditions = status ? eq(orders.status, status) : undefined;
+	const searchPattern = `%${searchQuery.replace(/[\\%_]/g, (character) => `\\${character}`)}%`;
+	const conditions = and(
+		status ? eq(orders.status, status) : undefined,
+		searchQuery ? or(
+			ilike(orders.orderNumber, searchPattern),
+			ilike(orders.pickupToken, searchPattern),
+			ilike(users.phone, searchPattern),
+			ilike(users.fullName, searchPattern)
+		) : undefined
+	);
 	const loadOrderRows = (offset: number) => db.select({
 		id: orders.id,
 		orderNumber: orders.orderNumber,
@@ -26,7 +36,8 @@ export const load: PageServerLoad = async ({ url }) => {
 		prescriptionId: orders.prescriptionId,
 		createdAt: orders.createdAt,
 		customerId: orders.customerId,
-		customerName: users.fullName
+		customerName: users.fullName,
+		customerPhone: users.phone
 	}).from(orders)
 		.leftJoin(users, eq(users.id, orders.customerId))
 		.where(conditions)
@@ -35,7 +46,7 @@ export const load: PageServerLoad = async ({ url }) => {
 		.offset(offset);
 
 	const [totalRows, requestedOrders] = await Promise.all([
-		db.select({ total: count() }).from(orders).where(conditions),
+		db.select({ total: count() }).from(orders).leftJoin(users, eq(users.id, orders.customerId)).where(conditions),
 		loadOrderRows((page - 1) * limit)
 	]);
 	const totalOrders = Number(totalRows[0]?.total ?? 0);
@@ -44,7 +55,7 @@ export const load: PageServerLoad = async ({ url }) => {
 	const orderList = currentPage === page ? requestedOrders : await loadOrderRows((currentPage - 1) * limit);
 	const ordersWithCustomers = orderList.map(o => ({ ...o, customerName: o.customerName ?? 'Unknown' }));
 
-	return { orders: ordersWithCustomers, statuses: ORDER_STATUSES, selectedStatus: status, page: currentPage, totalOrders, totalPages, limit };
+	return { orders: ordersWithCustomers, statuses: ORDER_STATUSES, selectedStatus: status, searchQuery, page: currentPage, totalOrders, totalPages, limit };
 };
 
 export const actions: Actions = {

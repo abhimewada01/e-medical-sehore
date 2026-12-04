@@ -27,9 +27,9 @@
 			<form method="post" action="?/save" use:enhance class="space-y-4">
 				{#each data.settings as s}
 					<div>
-						<label class="block text-sm font-medium text-gray-700 mb-1">{s.key}</label>
+							<label for={`setting-${s.key}`} class="block text-sm font-medium text-gray-700 mb-1">{s.key === 'upi_vpa' ? 'UPI ID for QR payments' : s.key === 'upi_payee_name' ? 'UPI account display name' : s.key}</label>
 						{#if s.description}<p class="text-xs text-gray-400 mb-1">{s.description}</p>{/if}
-						<input type="text" name={s.key} value={s.value} class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-purple-500" />
+							<input id={`setting-${s.key}`} type="text" name={s.key} value={s.value} placeholder={s.key === 'upi_vpa' ? 'store@upi' : ''} class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-purple-500" />
 					</div>
 				{/each}
 				<button type="submit" class="flex items-center gap-2 bg-purple-600 text-white px-5 py-2.5 rounded-xl font-semibold hover:bg-purple-700 text-sm">

@@ -121,24 +121,25 @@
 
 		<div class="bg-white rounded-2xl border border-gray-100 p-5 space-y-4">
 			<h2 class="font-bold text-gray-700 text-sm uppercase tracking-wider">Details</h2>
+			<p class="text-xs text-gray-500">All fields in this section are optional. Fill in any details you have.</p>
 			<div>
-				<label class="block text-sm font-medium text-gray-700 mb-1">Description</label>
+				<label class="block text-sm font-medium text-gray-700 mb-1">Description <span class="font-normal text-gray-400">(Optional)</span></label>
 				<textarea name="description" rows="3" class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-purple-500 resize-y">{form?.values?.description ?? ''}</textarea>
 			</div>
 			<div>
-				<label class="block text-sm font-medium text-gray-700 mb-1">Composition / Salt</label>
+				<label class="block text-sm font-medium text-gray-700 mb-1">Composition / Salt <span class="font-normal text-gray-400">(Optional)</span></label>
 				<input type="text" name="composition" value={form?.values?.composition ?? ''} class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-purple-500" />
 			</div>
 			<div>
-				<label class="block text-sm font-medium text-gray-700 mb-1">Usage Instructions</label>
+				<label class="block text-sm font-medium text-gray-700 mb-1">Usage Instructions <span class="font-normal text-gray-400">(Optional)</span></label>
 				<textarea name="usageInstructions" rows="2" class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-purple-500 resize-y">{form?.values?.usageInstructions ?? ''}</textarea>
 			</div>
 			<div>
-				<label class="block text-sm font-medium text-gray-700 mb-1">Side Effects</label>
+				<label class="block text-sm font-medium text-gray-700 mb-1">Side Effects <span class="font-normal text-gray-400">(Optional)</span></label>
 				<textarea name="sideEffects" rows="2" class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-purple-500 resize-y">{form?.values?.sideEffects ?? ''}</textarea>
 			</div>
 			<div>
-				<label class="block text-sm font-medium text-gray-700 mb-1">Storage Instructions</label>
+				<label class="block text-sm font-medium text-gray-700 mb-1">Storage Instructions <span class="font-normal text-gray-400">(Optional)</span></label>
 				<input type="text" name="storageInstructions" value={form?.values?.storageInstructions ?? ''} class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-purple-500" />
 			</div>
 		</div>

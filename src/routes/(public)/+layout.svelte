@@ -6,14 +6,16 @@
 	let { data, children }: {  data: LayoutData; children: import("svelte").Snippet  } = $props();
 </script>
 
-<div class="min-h-screen flex flex-col bg-white">
+<div class="min-h-screen flex flex-col bg-canvas">
 	<Navbar user={data.user} />
-	<main class="flex-1">
+	<div class="page-content flex-1">
 		{@render children()}
-	</main>
+	</div>
 	<Footer />
 </div>
 
 <style>
-	@media(max-width:760px){:global(footer){padding-bottom:82px!important}}
+	/* Mobile has a fixed bottom nav; keep just enough room so nothing hides behind it. */
+	.page-content { padding-bottom: calc(60px + env(safe-area-inset-bottom)); }
+	@media(min-width:761px){ .page-content { padding-bottom: 0; } }
 </style>

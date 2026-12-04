@@ -21,7 +21,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 };
 
 export const actions: Actions = {
-	default: async ({ request, cookies, getClientAddress, url }) => {
+	createAccount: async ({ request, cookies, getClientAddress, url }) => {
 		const data = Object.fromEntries(await request.formData());
 		const result = registerSchema.safeParse(data);
 		if (!result.success) {
@@ -82,5 +82,5 @@ export const actions: Actions = {
 		});
 
 		redirect(302, safeReturnPath(url) ?? '/customer/dashboard');
-	}
+	},
 };

@@ -12,7 +12,7 @@
 	<title>Create Account – E-Medical Sehore</title>
 </svelte:head>
 
-<div class="min-h-screen bg-gradient-to-br from-purple-50 via-slate-50 to-indigo-50 flex items-center justify-center p-4">
+<div class="min-h-screen bg-gradient-to-br from-teal-50 via-slate-50 to-emerald-50 flex items-center justify-center p-4">
 	<div class="w-full max-w-md">
 		<div class="text-center mb-8">
 			<a href="/" class="inline-flex items-center gap-2 group">
@@ -35,7 +35,7 @@
 				</div>
 			{/if}
 
-			<form method="post" use:enhance={() => {
+			<form method="post" action="?/createAccount" use:enhance={() => {
 				loading = true;
 				return async ({ update }) => { loading = false; await update(); };
 			}}>
@@ -77,7 +77,9 @@
 								class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:border-purple-600 focus:ring-2 focus:ring-purple-100 pr-11 text-sm"
 								placeholder="At least 8 characters"
 							/>
-							<button type="button" class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+							<button type="button" class="absolute right-2 top-1/2 -translate-y-1/2 grid h-11 w-11 place-items-center rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-50"
+								aria-label={showPassword ? 'Hide password' : 'Show password'}
+								aria-pressed={showPassword}
 								onclick={() => showPassword = !showPassword}>
 								{#if showPassword}<EyeOff size={18} />{:else}<Eye size={18} />{/if}
 							</button>
@@ -103,7 +105,7 @@
 
 			<p class="text-center text-sm text-gray-500 mt-6">
 				Already have an account?
-				<a href="/auth/login" class="text-purple-600 font-medium hover:text-purple-700">Sign In</a>
+				<a href="/auth/login" class="inline-flex items-center min-h-11 px-1 text-purple-600 font-medium hover:text-purple-700">Sign In</a>
 			</p>
 		</div>
 	</div>

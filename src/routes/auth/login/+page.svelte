@@ -14,7 +14,7 @@
 	<title>Login – E-Medical Sehore</title>
 </svelte:head>
 
-<div class="min-h-screen bg-gradient-to-br from-purple-50 via-slate-50 to-indigo-50 flex items-center justify-center p-4">
+<div class="min-h-screen bg-gradient-to-br from-teal-50 via-slate-50 to-emerald-50 flex items-center justify-center p-4">
 	<div class="w-full max-w-md">
 		<div class="text-center mb-8">
 			<a href="/" class="inline-flex items-center gap-2 group">
@@ -74,7 +74,9 @@
 							/>
 							<button
 								type="button"
-								class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+								class="absolute right-2 top-1/2 -translate-y-1/2 grid h-11 w-11 place-items-center rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-50"
+								aria-label={showPassword ? 'Hide password' : 'Show password'}
+								aria-pressed={showPassword}
 								onclick={() => showPassword = !showPassword}
 							>
 								{#if showPassword}
@@ -91,7 +93,7 @@
 				</div>
 
 				<div class="flex items-center justify-end mt-2 mb-6">
-					<a href="/auth/forgot-password" class="text-sm text-purple-600 hover:text-purple-700">
+					<a href="/auth/forgot-password" class="inline-flex items-center min-h-11 text-sm text-purple-600 hover:text-purple-700">
 						Forgot password?
 					</a>
 				</div>
@@ -112,7 +114,7 @@
 
 			<p class="text-center text-sm text-gray-500 mt-6">
 				Don't have an account?
-				<a href={$page.url.searchParams.has('redirect') ? `/auth/register?redirect=${encodeURIComponent($page.url.searchParams.get('redirect') ?? '')}` : '/auth/register'} class="text-purple-600 font-medium hover:text-purple-700">Sign Up</a>
+				<a href={$page.url.searchParams.has('redirect') ? `/auth/register?redirect=${encodeURIComponent($page.url.searchParams.get('redirect') ?? '')}` : '/auth/register'} class="inline-flex items-center min-h-11 px-1 text-purple-600 font-medium hover:text-purple-700">Sign Up</a>
 			</p>
 		</div>
 	</div>
