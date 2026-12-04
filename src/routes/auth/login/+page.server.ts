@@ -92,8 +92,8 @@ export const actions: Actions = {
 					.onConflictDoUpdate({
 						target: loginRateLimits.key,
 						set: {
-							attempts: sql`CASE WHEN ${loginRateLimits.windowEndsAt} <= ${now} THEN 1 ELSE ${loginRateLimits.attempts} + 1 END`,
-							windowEndsAt: sql`CASE WHEN ${loginRateLimits.windowEndsAt} <= ${now} THEN ${windowEndsAt} ELSE ${loginRateLimits.windowEndsAt} END`,
+							attempts: sql`CASE WHEN ${loginRateLimits.windowEndsAt} <= ${sql.param(now, loginRateLimits.windowEndsAt)} THEN 1 ELSE ${loginRateLimits.attempts} + 1 END`,
+							windowEndsAt: sql`CASE WHEN ${loginRateLimits.windowEndsAt} <= ${sql.param(now, loginRateLimits.windowEndsAt)} THEN ${sql.param(windowEndsAt, loginRateLimits.windowEndsAt)} ELSE ${loginRateLimits.windowEndsAt} END`,
 							updatedAt: now
 						}
 					});
