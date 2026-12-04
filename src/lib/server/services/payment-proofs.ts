@@ -20,17 +20,22 @@ export async function savePaymentProof(file: File) {
 	if (!validImage(file.type, bytes)) return { error: 'The screenshot file could not be verified.' as const };
 	const filename = `${randomBytes(24).toString('hex')}.${extension}`;
 	const key = `payment-proofs/${filename}`;
-	if (process.env.NODE_ENV === 'production') {
-		const { R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET_NAME } = process.env;
-		if (!R2_ACCOUNT_ID || !R2_ACCESS_KEY_ID || !R2_SECRET_ACCESS_KEY || !R2_BUCKET_NAME) return { error: 'Private upload storage is not configured. Contact the pharmacy.' as const };
-		const { S3Client, PutObjectCommand } = await import('@aws-sdk/client-s3');
-		const s3 = new S3Client({ region: 'auto', endpoint: `https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com`, credentials: { accessKeyId: R2_ACCESS_KEY_ID, secretAccessKey: R2_SECRET_ACCESS_KEY } });
-		await s3.send(new PutObjectCommand({ Bucket: R2_BUCKET_NAME, Key: key, Body: Buffer.from(bytes), ContentType: file.type, ContentDisposition: `inline; filename="payment-proof.${extension}"` }));
-	} else {
-		const dir = join(process.cwd(), 'uploads', 'payment-proofs');
-		await mkdir(dir, { recursive: true });
-		await writeFile(join(dir, filename), Buffer.from(bytes), { flag: 'wx' });
-		return { key: `local:${filename}`, mimeType: file.type };
+	try {
+		if (process.env.NODE_ENV === 'production') {
+			const { R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET_NAME } = process.env;
+			if (!R2_ACCOUNT_ID || !R2_ACCESS_KEY_ID || !R2_SECRET_ACCESS_KEY || !R2_BUCKET_NAME) return { error: 'Private upload storage is not configured. Contact the pharmacy.' as const };
+			const { S3Client, PutObjectCommand } = await import('@aws-sdk/client-s3');
+			const s3 = new S3Client({ region: 'auto', endpoint: `https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com`, credentials: { accessKeyId: R2_ACCESS_KEY_ID, secretAccessKey: R2_SECRET_ACCESS_KEY } });
+			await s3.send(new PutObjectCommand({ Bucket: R2_BUCKET_NAME, Key: key, Body: Buffer.from(bytes), ContentType: file.type, ContentDisposition: `inline; filename="payment-proof.${extension}"` }));
+		} else {
+			const dir = join(process.cwd(), 'uploads', 'payment-proofs');
+			await mkdir(dir, { recursive: true });
+			await writeFile(join(dir, filename), Buffer.from(bytes), { flag: 'wx' });
+			return { key: `local:${filename}`, mimeType: file.type };
+		}
+	} catch (error) {
+		console.error('Payment proof storage failed:', error);
+		return { error: 'We could not save your payment screenshot. Please try again or contact the pharmacy.' as const };
 	}
 	return { key, mimeType: file.type };
 }

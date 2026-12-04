@@ -24,6 +24,8 @@ FROM node:20-alpine AS runner
 WORKDIR /app
 
 ENV NODE_ENV=production
+# Payment receipts may be up to 5 MB; leave room for multipart form overhead.
+ENV BODY_SIZE_LIMIT=6M
 
 # Copy build output and dependencies
 COPY --from=builder /app/build ./build
