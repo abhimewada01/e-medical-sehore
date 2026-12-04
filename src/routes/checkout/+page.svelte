@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { PageData, ActionData } from './$types';
 	import { enhance } from '$app/forms';
-	import { MapPin, CreditCard, Truck, Upload, Coins, Loader, LocateFixed } from 'lucide-svelte';
+	import { MapPin, CreditCard, Truck, Upload, Coins, Loader, LocateFixed, Trash2 } from 'lucide-svelte';
 	import { onMount } from 'svelte';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -34,6 +34,7 @@
 	});
 
 	const items = $derived(Object.entries(cart).map(([id, i]) => ({ id, ...i })));
+	const totalUnits = $derived(items.reduce((sum, item) => sum + item.qty, 0));
 	const hasRxItems = $derived(items.some(i => i.rx));
 	const hasSampleItems = $derived(items.some(i => !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(i.id)));
 	const subtotal = $derived(items.reduce((s, i) => s + i.price * i.qty, 0));
@@ -75,6 +76,26 @@
 		: paymentMethod === 'UPI_QR' && !paymentProofSelected ? 'Attach your UPI payment screenshot before submitting.'
 					: ''
 	);
+
+	function saveCart(nextCart: Record<string, CartItem>) {
+		cart = nextCart;
+		localStorage.setItem('emedCart', JSON.stringify(nextCart));
+		window.dispatchEvent(new CustomEvent('cart-updated', { detail: nextCart }));
+	}
+
+	function removeCartItem(id: string) {
+		const nextCart = { ...cart };
+		delete nextCart[id];
+		saveCart(nextCart);
+	}
+
+	function changeCartItemQuantity(id: string, quantity: number) {
+		if (quantity < 1) {
+			removeCartItem(id);
+			return;
+		}
+		saveCart({ ...cart, [id]: { ...cart[id], qty: quantity } });
+	}
 </script>
 
 <svelte:head>
@@ -265,10 +286,21 @@
 
 				<!-- Summary -->
 				<aside class="summary">
-					<h2>Order summary</h2>
+					<h2>Order summary <span class="summary-count">{items.length} medicine{items.length === 1 ? '' : 's'} · {totalUnits} unit{totalUnits === 1 ? '' : 's'}</span></h2>
 					<div class="summary-lines">
 						{#each items as item}
-							<div class="summary-line"><span>{item.name} ×{item.qty}</span><span>₹{(item.price * item.qty).toFixed(2)}</span></div>
+							<div class="summary-item">
+								<div class="summary-item-info"><strong>{item.name}</strong><span>₹{item.price.toFixed(2)} each</span></div>
+								<div class="summary-item-actions">
+									<div class="summary-qty" aria-label={`Quantity for ${item.name}`}>
+										<button type="button" aria-label={`Decrease ${item.name} quantity`} onclick={() => changeCartItemQuantity(item.id, item.qty - 1)}>−</button>
+										<span>{item.qty}</span>
+										<button type="button" aria-label={`Increase ${item.name} quantity`} onclick={() => changeCartItemQuantity(item.id, item.qty + 1)}>+</button>
+									</div>
+									<strong>₹{(item.price * item.qty).toFixed(2)}</strong>
+									<button type="button" class="summary-remove" aria-label={`Remove ${item.name} from cart`} onclick={() => removeCartItem(item.id)}><Trash2 size={15} /><span>Remove</span></button>
+								</div>
+							</div>
 						{/each}
 						<div class="summary-line"><span>Subtotal</span><span>₹{subtotal.toFixed(2)}</span></div>
 						<div class="summary-line divider">
@@ -478,10 +510,23 @@
 		border-radius: 16px;
 		padding: 20px;
 	}
-	.summary h2 { margin: 0 0 16px; font-size: 15px; }
+	.summary h2 { display: grid; gap: 4px; margin: 0 0 16px; font-size: 15px; }
+	.summary-count { color: var(--color-ink-faint); font-size: 11px; font-weight: 500; }
 	.summary-lines { display: grid; gap: 10px; margin-bottom: 18px; }
 	.summary-line { display: flex; justify-content: space-between; gap: 12px; color: var(--color-ink-soft); font-size: 12px; }
 	.summary-line span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.summary-item { display: grid; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--color-line); }
+	.summary-item-info { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; min-width: 0; }
+	.summary-item-info strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-ink); font-size: 12px; }
+	.summary-item-info span { flex: none; color: var(--color-ink-faint); font-size: 10px; }
+	.summary-item-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+	.summary-item-actions > strong { color: var(--color-ink); font-size: 12px; }
+	.summary-qty { display: inline-flex; align-items: center; border: 1px solid var(--color-line); border-radius: 8px; overflow: hidden; }
+	.summary-qty button { width: 30px; height: 28px; border: 0; background: var(--color-surface); color: var(--color-brand-deep); font: inherit; font-size: 16px; cursor: pointer; }
+	.summary-qty button:hover { background: var(--color-surface-raised); }
+	.summary-qty span { min-width: 25px; text-align: center; color: var(--color-ink); font-size: 11px; font-weight: 700; }
+	.summary-remove { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0 5px; border: 0; background: transparent; color: var(--color-danger); font: inherit; font-size: 10px; cursor: pointer; }
+	.summary-remove:hover { text-decoration: underline; }
 	.summary-line.divider { padding-top: 10px; border-top: 1px solid var(--color-line); }
 	.summary-line .positive { color: var(--color-brand); }
 	.summary-line.discount { color: var(--color-brand-bright); }

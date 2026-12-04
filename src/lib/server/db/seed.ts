@@ -25,26 +25,37 @@ const adminEmail = ADMIN_EMAIL;
 const adminPassword = ADMIN_PASSWORD;
 
 async function seed() {
-	const client = postgres(databaseUrl);
+	// Render's external Postgres endpoint requires TLS for laptop connections.
+	const client = postgres(databaseUrl, { ssl: 'require' });
 	const db = drizzle(client, { schema });
 
 	console.log('🌱 Seeding database...');
 
 	// 1. Admin user
 	const existingAdmin = await db.select().from(schema.users).where(eq(schema.users.email, adminEmail));
+	const passwordHash = await hashPassword(adminPassword);
 	if (existingAdmin.length === 0) {
-		const [admin] = await db.insert(schema.users).values({
+		await db.insert(schema.users).values({
 			fullName: 'Pharmacy Admin',
 			email: adminEmail,
-			passwordHash: await hashPassword(adminPassword),
+			passwordHash,
 			role: 'SUPER_ADMIN',
 			isEmailVerified: true,
 			ageVerified: true,
 			isActive: true
-		}).returning();
+		});
 		console.log(`✅ Admin created: ${adminEmail}`);
 	} else {
-		console.log(`⚠️  Admin already exists: ${adminEmail}`);
+		await db.update(schema.users).set({
+			fullName: 'Pharmacy Admin',
+			passwordHash,
+			role: 'SUPER_ADMIN',
+			isEmailVerified: true,
+			ageVerified: true,
+			isActive: true,
+			updatedAt: new Date()
+		}).where(eq(schema.users.email, adminEmail));
+		console.log(`✅ Existing account set as Super Admin: ${adminEmail}`);
 	}
 
 	// 2. Medicine categories

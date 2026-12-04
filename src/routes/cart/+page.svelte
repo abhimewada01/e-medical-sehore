@@ -1,20 +1,22 @@
 <script lang="ts">
 	import { ShoppingCart, Trash2, ArrowRight, Upload } from 'lucide-svelte';
+	import { onMount } from 'svelte';
 
 	type CartItem = { qty: number; name: string; price: number; rx: boolean; imageUrl?: string | null };
 	let cart = $state<Record<string, CartItem>>({});
 	let loaded = $state(false);
 
-	$effect(() => {
-		if (typeof window !== 'undefined') {
-			const raw = localStorage.getItem('emedCart');
-			cart = raw ? JSON.parse(raw) : {};
-			loaded = true;
-			window.addEventListener('cart-updated', () => {
-				const r = localStorage.getItem('emedCart');
-				cart = r ? JSON.parse(r) : {};
-			});
-		}
+	onMount(() => {
+		const readCart = () => {
+			try {
+				const raw = localStorage.getItem('emedCart');
+				cart = raw ? JSON.parse(raw) : {};
+			} catch { cart = {}; }
+		};
+		readCart();
+		loaded = true;
+		window.addEventListener('cart-updated', readCart);
+		return () => window.removeEventListener('cart-updated', readCart);
 	});
 
 	const items = $derived(
@@ -22,6 +24,7 @@
 	);
 
 	const subtotal = $derived(items.reduce((sum, i) => sum + i.price * i.qty, 0));
+	const totalUnits = $derived(items.reduce((sum, i) => sum + i.qty, 0));
 	const hasRxItems = $derived(items.some(i => i.rx));
 
 	function updateQty(id: string, qty: number) {
@@ -56,7 +59,7 @@
 <div class="cart-page">
 	<h1 class="page-title">
 		<ShoppingCart size={27} /> Shopping cart
-		{#if items.length > 0}<span>({items.length})</span>{/if}
+		{#if items.length > 0}<span>({items.length} medicines · {totalUnits} units)</span>{/if}
 	</h1>
 
 	{#if !loaded}
@@ -87,7 +90,7 @@
 								<span>{item.qty}</span>
 								<button type="button" aria-label="Increase quantity" onclick={() => updateQty(item.id, item.qty + 1)}>+</button>
 							</div>
-							<button type="button" class="remove-btn" aria-label="Remove item" onclick={() => removeItem(item.id)}><Trash2 size={16} /></button>
+							<button type="button" class="remove-btn" aria-label={`Remove ${item.name} from cart`} title="Remove from cart" onclick={() => removeItem(item.id)}><Trash2 size={16} /></button>
 						</div>
 					</article>
 				{/each}
@@ -97,7 +100,7 @@
 			<aside class="summary">
 				<h2>Order summary</h2>
 				<div class="summary-lines">
-					<div class="summary-line"><span>Subtotal ({items.length} items)</span><span>₹{subtotal.toFixed(2)}</span></div>
+					<div class="summary-line"><span>Subtotal ({items.length} medicines · {totalUnits} units)</span><span>₹{subtotal.toFixed(2)}</span></div>
 					<div class="summary-line"><span>Delivery fee</span><span class="positive">{subtotal >= 500 ? 'FREE' : '₹40.00'}</span></div>
 					<div class="summary-line total"><span>Total</span><span>₹{(subtotal + (subtotal >= 500 ? 0 : 40)).toFixed(2)}</span></div>
 				</div>
