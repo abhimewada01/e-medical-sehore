@@ -1,4 +1,4 @@
-import { fail, redirect } from '@sveltejs/kit';
+import { fail, isRedirect, redirect } from '@sveltejs/kit';
 import { dev } from '$app/environment';
 import type { Actions, PageServerLoad } from './$types';
 import { db } from '$lib/server/db';
@@ -49,6 +49,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 
 export const actions: Actions = {
 	default: async ({ request, cookies, getClientAddress, url }) => {
+		try {
 		const data = Object.fromEntries(await request.formData());
 		const result = loginSchema.safeParse(data);
 		if (!result.success) {
@@ -128,6 +129,11 @@ export const actions: Actions = {
 			const returnPath = safeReturnPath(url);
 			if (returnPath) redirect(302, returnPath);
 			redirect(302, '/customer/dashboard');
+		}
+		} catch (cause) {
+			if (isRedirect(cause)) throw cause;
+			console.error('Login action failed:', cause);
+			return fail(503, { error: 'Sign-in is temporarily unavailable. Please try again shortly.' });
 		}
 	}
 };

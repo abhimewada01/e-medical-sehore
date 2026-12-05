@@ -7,6 +7,7 @@
 	let { data }: { data: PageData } = $props();
 	let activeSlide = $state(0);
 	let cartCount = $state(0);
+	let brandScroller: HTMLDivElement | undefined = $state();
 	let addedMedicine = $state<Record<string, boolean>>({});
 	type SearchProduct = { id: string; name: string; genericName: string | null; brandName: string | null; imageUrl: string | null; stockQuantity: number; discountedPrice: string | null; price: string | null; requiresPrescription: boolean; dosageForm: string; isDemo?: boolean };
 	let searchQuery = $state('');
@@ -92,6 +93,10 @@
 
 	function moveSlide(direction: number) {
 		activeSlide = (activeSlide + direction + slides.length) % slides.length;
+	}
+
+	function scrollBrands(direction: number) {
+		brandScroller?.scrollBy({ left: direction * Math.max(240, brandScroller.clientWidth * 0.75), behavior: 'smooth' });
 	}
 
 	function updateSearchSuggestions(value: string) {
@@ -286,7 +291,8 @@
 	{#if brandProducts.length > 0}
 	<section class="content-section brand-section">
 		<div class="section-heading"><div><span class="section-kicker">SHOP BY BRAND</span><h2>Popular Brands</h2><p>Trusted brands available at your local Sehore pharmacy.</p></div><a class="see-all" href="/shop">See more <ArrowRight size={16} /></a></div>
-		<div class="medicine-grid product-grid brand-product-grid">
+		<div class="brand-carousel-wrap">
+			<div class="medicine-grid product-grid brand-product-grid brand-product-carousel" bind:this={brandScroller}>
 			{#each brandProducts as med}
 				<div class="medicine-card">
 					<a href="/shop/{med.id}" class="medicine-card-link">
@@ -296,6 +302,8 @@
 					<div class="medicine-info"><div class="price-row"><strong>₹{Number(med.discountedPrice).toFixed(2)}</strong>{#if Number(med.price) > Number(med.discountedPrice)}<del>₹{Number(med.price).toFixed(2)}</del>{/if}</div>{#if med.stockQuantity === 0}<span class="stock-note">Currently unavailable</span>{:else}<button type="button" class="add-button" onclick={(event) => addToCart(med, event)}><span>{addedMedicine[med.id] ? 'Added to cart' : 'Add to cart'}</span><span class="add-plus">{addedMedicine[med.id] ? '✓' : '+'}</span></button>{/if}</div>
 				</div>
 		{/each}
+			</div>
+			<button type="button" class="brand-carousel-next" aria-label="Scroll to more popular brands" onclick={() => scrollBrands(1)}><ChevronRight size={24} /></button>
 		</div>
 	</section>
 	{/if}
@@ -394,6 +402,12 @@
 	.product-grid .medicine-title h3{margin:4px 0 0;font-size:14px;line-height:1.35;color:var(--color-ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:38px}
 	.product-grid .medicine-info{padding:0 12px 12px;margin-top:auto}
 	.brand-section .product-grid{gap:14px}
+	.brand-carousel-wrap{position:relative}
+	.medicine-grid.product-grid.brand-product-carousel{display:flex;gap:14px;overflow-x:auto;overscroll-behavior-inline:contain;scroll-snap-type:x mandatory;scrollbar-width:none;padding:2px 52px 8px 2px}
+	.brand-product-carousel::-webkit-scrollbar{display:none}
+	.brand-product-carousel .medicine-card{flex:0 0 205px;scroll-snap-align:start}
+	.brand-carousel-next{position:absolute;z-index:2;right:4px;top:50%;transform:translateY(-50%);width:44px;height:54px;display:grid;place-items:center;border:1px solid var(--color-line);border-radius:14px;background:var(--color-surface);color:var(--color-brand);box-shadow:0 3px 14px color-mix(in srgb,var(--color-ink) 15%,transparent);cursor:pointer}
+	.brand-carousel-next:hover{background:var(--color-brand);color:var(--color-brand-ink)}
 	.brand-section .see-all{border:1px solid var(--color-line);border-radius:999px;padding:0 15px;background:var(--color-surface);box-shadow:0 2px 7px color-mix(in srgb,var(--color-surface-raised) 5%,transparent)}
 	.brand-section .see-all:hover{border-color:var(--color-brand);background:color-mix(in srgb,var(--color-brand) 5%,var(--color-surface))}
 	.brand-product-name{display:block;margin-bottom:5px;color:var(--color-brand);font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -402,17 +416,20 @@
 	.pill-shape{width:52px;height:52px;border-radius:16px;background:color-mix(in srgb,var(--color-brand) 10%,var(--color-surface));color:var(--color-brand);display:grid;place-items:center}
 	.medicine-form{font-size:11px;color:var(--color-ink-faint);text-transform:uppercase;letter-spacing:.04em;font-weight:600}
 	.rx-tag{position:absolute;right:9px;top:9px;padding:4px 7px;border-radius:6px;background:color-mix(in srgb,var(--color-info) 12%,var(--color-surface));color:var(--color-info);font-size:10px;font-weight:700}
+	.product-grid .rx-tag{max-width:calc(100% - 18px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 	.price-row{display:flex;align-items:baseline;gap:8px;margin-bottom:10px}
 	.price-row strong{font-size:18px;color:var(--color-ink);line-height:1}
 	.price-row del{font-size:13px;color:var(--color-ink-faint)}
-	.add-button{width:100%;min-height:42px;border:1px solid var(--color-brand);border-radius:10px;background:var(--color-surface);color:var(--color-brand);font:inherit;font-size:13px;font-weight:650;cursor:pointer;display:flex;align-items:center;justify-content:space-between;padding:0 12px;transition:background .15s,color .15s}
+	.add-button{width:100%;min-height:42px;border:1px solid var(--color-brand);border-radius:10px;background:var(--color-surface);color:var(--color-brand);font:inherit;font-size:13px;font-weight:650;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:0 12px;transition:background .15s,color .15s}
+	.add-button>span:first-child{flex:1;min-width:0;text-align:center;overflow-wrap:anywhere;line-height:1.2}
 	.add-button:hover{background:var(--color-brand);color:var(--color-brand-ink)}
-	.add-plus{font-size:18px;line-height:1;font-weight:500}
+	.add-plus{flex:0 0 auto;font-size:18px;line-height:1;font-weight:500}
 	.stock-note{display:block;font-size:12px;color:var(--color-ink-faint);padding:10px 0}
 	.all-medicines-cta{display:flex;justify-content:center;margin-top:24px}
 	.all-medicines-cta .promo-cta{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:12px 24px;border-radius:10px;background:var(--color-brand);color:var(--color-brand-ink);text-decoration:none;font-weight:650;font-size:14px}
 	.all-medicines-cta .promo-cta:hover{background:var(--color-brand-deep)}
 	@media(max-width:1024px){.product-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+	@media(max-width:1100px){.medicine-grid.product-grid.brand-product-carousel{display:flex;grid-template-columns:none;gap:12px;padding-right:50px}.brand-product-carousel .medicine-card{flex:0 0 clamp(165px,42vw,215px)}.brand-product-grid .medicine-title h3{overflow-wrap:anywhere}.brand-product-grid .price-row{flex-wrap:wrap;gap:4px 8px}.brand-product-grid .price-row strong{font-size:clamp(14px,4vw,18px)}}
 	@media(max-width:760px){
 		.content-section{padding:26px 16px 0}
 		.section-heading{margin-bottom:14px;align-items:flex-start}
