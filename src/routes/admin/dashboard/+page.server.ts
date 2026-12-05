@@ -1,6 +1,6 @@
 import { db } from '$lib/server/db';
 import { orders, users } from '$lib/server/db/schema';
-import { sql } from 'drizzle-orm';
+import { inArray, sql } from 'drizzle-orm';
 import { getAdminStats } from '$lib/server/services/stats';
 import type { PageServerLoad } from './$types';
 
@@ -23,7 +23,7 @@ export const load: PageServerLoad = async () => {
 	const customerMap: Record<string, string> = {};
 	if (customerIds.length > 0) {
 		const customerNames = await db.select({ id: users.id, fullName: users.fullName })
-			.from(users).where(sql`${users.id} = ANY(${customerIds})`);
+			.from(users).where(inArray(users.id, customerIds));
 		customerNames.forEach(c => customerMap[c.id] = c.fullName);
 	}
 
