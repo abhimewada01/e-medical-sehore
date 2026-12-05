@@ -5,11 +5,11 @@ import { fail } from '@sveltejs/kit';
 import { z } from 'zod';
 import { randomBytes } from 'crypto';
 import QRCode from 'qrcode';
-import { env } from '$env/dynamic/public';
+import { getPublicAppUrl } from '$lib/server/public-app-url';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async () => {
-	const appUrl = env.PUBLIC_APP_URL ?? 'http://localhost:5173';
+export const load: PageServerLoad = async ({ url }) => {
+	const appUrl = getPublicAppUrl(url);
 	const doctorList = await db.select({
 		id: doctors.id,
 		userId: doctors.userId,
@@ -71,7 +71,7 @@ export const load: PageServerLoad = async () => {
 };
 
 export const actions: Actions = {
-	addDoctor: async ({ request }) => {
+	addDoctor: async ({ request, url }) => {
 		const schema = z.object({
 			fullName: z.string().min(2).max(100),
 			email: z.string().email(),
@@ -101,7 +101,7 @@ export const actions: Actions = {
 		const refCode = `DOC-${clinicName.substring(0, 4).toUpperCase().replace(/[^A-Z]/g, 'X')}-${randomBytes(3).toString('hex').toUpperCase()}`;
 
 		// Generate QR code
-		const appUrl = env.PUBLIC_APP_URL ?? 'http://localhost:5173';
+		const appUrl = getPublicAppUrl(url);
 		const qrDataUrl = await QRCode.toDataURL(`${appUrl}/refer/${refCode}`, {
 			width: 300,
 			margin: 2,

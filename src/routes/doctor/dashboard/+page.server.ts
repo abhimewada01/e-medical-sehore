@@ -3,10 +3,10 @@ import { doctors, doctorReferralEvents, orders } from '$lib/server/db/schema';
 import { eq, count, and, inArray } from 'drizzle-orm';
 import { error } from '@sveltejs/kit';
 import QRCode from 'qrcode';
-import { env } from '$env/dynamic/public';
+import { getPublicAppUrl } from '$lib/server/public-app-url';
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ locals }) => {
+export const load: PageServerLoad = async ({ locals, url }) => {
 	const userId = locals.user!.id;
 
 	const [doctor] = await db.select({
@@ -49,7 +49,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 		...orderedCustomers.map((row) => row.customerId)
 	].filter((customerId): customerId is string => !!customerId)).size;
 
-	const appUrl = env.PUBLIC_APP_URL ?? 'http://localhost:5173';
+	const appUrl = getPublicAppUrl(url);
 	const referralUrl = `${appUrl}/refer/${doctor.referralCode}`;
 	const qrCodeDataUrl = await QRCode.toDataURL(referralUrl, {
 		width: 300,
