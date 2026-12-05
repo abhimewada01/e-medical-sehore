@@ -438,6 +438,7 @@
 		.see-all{font-size:12px}
 		.mobile-shop-all{display:inline-flex;align-items:center;gap:6px;margin-top:14px;color:var(--color-brand);font-size:13px;font-weight:650;text-decoration:none;min-height:44px}
 		.product-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+		.all-medicines-section .medicine-grid.product-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 		.product-grid .medicine-image{height:150px}
 		.product-grid .medicine-title{padding:6px 9px 8px}
 		.product-grid .medicine-title h3{font-size:12px;min-height:33px}
